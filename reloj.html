@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Horas de trabajo semanales</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #182b25;
+      background: #f0f3ee;
+      --green: #245c46;
+      --muted: #4b6258;
+      --border: #d3ded5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      width: min(620px, 100%);
+      margin: auto;
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    h2, p { margin: 0; }
+    h2 { font-size: 1.05rem; }
+    .card {
+      min-width: 0;
+      padding: 10px;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .summary {
+      --fill: #d7dfdc;
+      --track: #5a6862;
+      background: #394640;
+      color: white;
+      overflow-wrap: anywhere;
+    }
+    .summary[data-state="pending"] {
+      background: #87292f;
+      --fill: #ffb1b5;
+      --track: #a64b51;
+    }
+    .summary[data-state="exact"] {
+      background: #18523b;
+      --fill: #a7e6bf;
+      --track: #416454;
+    }
+    .summary[data-state="excess"] {
+      background: #ffdf79;
+      color: #382800;
+      --fill: #8a5700;
+      --track: #f0c856;
+    }
+    .summary-head {
+      display: grid;
+      #grid-template-columns: minmax(0, 1fr) auto;
+	  grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 12px;
+      row-gap: 2px;
+      align-items: baseline;
+      margin-bottom: 7px;
+    }
+    .season-label {
+      text-align: left;
+      font-size: .85rem;
+      font-weight: 400;
+    }
+    .balance {
+      font-size: 2rem;
+      font-weight: 720;
+      line-height: 1.05;
+    }
+    .balance small { font-size: .5em; }
+    .season-info {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      align-self: baseline;
+      gap: 6px;
+      white-space: nowrap;
+	  line-height: 25px;
+    }
+	#daily-range { font-size: 0.85em }
+    #season-icon { font-size: 25px; }
+    progress {
+      display: block;
+      width: 100%;
+      height: 7px;
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      background: var(--track);
+      overflow: hidden;
+    }
+    progress::-webkit-progress-bar { background: var(--track); }
+    progress::-webkit-progress-value { background: var(--fill); }
+    progress::-moz-progress-bar { background: var(--fill); }
+    dl {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 6px 0 0;
+    }
+    dt { font-size: .85rem; }
+    dd { margin: 2px 0 0; font-weight: 650; }
+    .settings {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .settings label { min-width: 0; font-size: .9rem; color: var(--muted); }
+    .settings input { display: block; margin-top: 4px; }
+    input, button { font: inherit; }
+    input[type="text"] {
+      width: 100%;
+      min-width: 0;
+      min-height: 40px;
+      padding: 7px 10px;
+      background: white;
+      color: inherit;
+      border: 1px solid #9db1a4;
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .day input:disabled { background: #e8f2ea; color: #315a46; }
+    input[data-outside-range="true"],
+    input[aria-invalid="true"] {
+      border-color: #a42a25;
+      background: #fff3f2;
+    }
+    .check {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+      min-height: 40px;
+      cursor: pointer;
+    }
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--green);
+      flex: none;
+    }
+    .hint { color: var(--muted); font-size: .87rem; margin-top: 5px; }
+    .week { margin-top: 6px; }
+    .day {
+      display: grid;
+      grid-template-columns: 90px 144px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 0;
+      border-top: 1px solid var(--border);
+    }
+    .day:last-child { border-bottom: 1px solid var(--border); }
+    .day > label:first-child { font-weight: 650; }
+    .day > button { justify-self: end; }
+    .day .check { font-size: .88rem; color: var(--muted); }
+    .hour-controls {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr) 32px;
+      gap: 5px;
+    }
+    .hour-controls button {
+      padding-inline: 0;
+      background: #e5e7eb;
+      color: #374151;
+      padding: 0 !important;
+      min-height: 10px !important;
+      margin: 5px 0;
+    }
+    .hour-controls button:hover:not(:disabled) {
+      background: #d1d5db;
+    }
+    .holiday-short { display: none; }
+    button {
+      min-height: 40px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #edf4ee;
+      color: #214e3b;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #dcece0; }
+    button:disabled { opacity: .48; cursor: default; }
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .primary { background: var(--green); border-color: var(--green); color: white; }
+    .primary:hover:not(:disabled) { background: #194733; }
+    :focus-visible { outline: 3px solid #2e7c56; outline-offset: 3px; }
+    #feedback { margin-top: 10px; }
+    #feedback:empty, #storage-note:empty { display: none; }
+
+    @media (max-width: 520px) {
+      .day {
+        grid-template-columns: 76px 110px minmax(0, 1fr) auto;
+        gap: 4px;
+      }
+      .day input[type="text"], .day > button { padding-inline: 4px; }
+      .hour-controls { grid-template-columns: 27px minmax(0, 1fr) 27px; }
+      .vacation-label { display: none; }
+      .day .check { gap: 4px; font-size: .8rem; }
+    }
+    @media (max-width: 370px) {
+      .day { grid-template-columns: 73px 104px minmax(0, 1fr) auto; gap: 3px; }
+      .hour-controls { grid-template-columns: 25px minmax(0, 1fr) 25px; }
+      .holiday-full { display: none; }
+      .holiday-short { display: inline; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card summary" id="summary" aria-labelledby="balance-label">
+    <div class="summary-head">
+      <h2 id="balance-label">Horas restantes</h2>
+      <p class="season-label">Jornada</p>
+      <p class="balance"><span id="balance">—</span> <small>h</small></p>
+      <p class="season-info">
+        <span id="season-icon" role="img"></span>
+        <span id="daily-range"></span>
+      </p>
+    </div>
+    <progress id="progress" value="0" max="1" aria-label="Progreso semanal"></progress>
+    <dl>
+      <div><dt>Imputadas</dt><dd id="total">0 h</dd></div>
+      <div><dt>Objetivo semanal</dt><dd id="target">—</dd></div>
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="week-title">
+    <h2 id="week-title">Registro semanal</h2>
+    <p class="hint" id="entry-hint">↑/↓ ajuste de horas.</p>
+    <div class="week" id="week"></div>
+    <div class="actions">
+      <button type="button" class="primary" id="distribute">Repartir horas</button>
+      <button type="button" id="reset">Reiniciar semana</button>
+    </div>
+    <p class="hint" id="feedback" role="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="settings-title">
+    <h2 id="settings-title">Jornada</h2>
+    <div class="settings">
+      <label>
+        Invierno (h)
+        <input id="winter-hours" type="text" inputmode="decimal" value="38,5">
+      </label>
+      <label>
+        Verano (h)
+        <input id="summer-hours" type="text" inputmode="decimal" value="32,5">
+      </label>
+    </div>
+    <label class="check">
+      <input id="summer" type="checkbox"> Jornada de verano
+    </label>
+    <p class="hint">Por defecto se considera verano del 15 de junio al 15 de septiembre.</p>
+    <p class="hint" id="storage-note" role="status"></p>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const get = id => document.getElementById(id);
+  const summer = get('summer');
+  const winterHours = get('winter-hours');
+  const summerHours = get('summer-hours');
+  const feedback = get('feedback');
+  const storageNote = get('storage-note');
+  const storageKey = 'horas-semanales:v1';
+  const now = new Date();
+  const monthDay = (now.getMonth() + 1) * 100 + now.getDate();
+
+  summer.checked = monthDay >= 615 && monthDay <= 915;
+
+  const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'].map(name => {
+    const id = name.toLowerCase();
+    const row = document.createElement('div');
+    row.className = 'day';
+    row.innerHTML = `
+      <label for="${id}">${name}</label>
+      <div class="hour-controls">
+        <button type="button" class="hour-down" title="Bajar horas" aria-label="Bajar horas del ${id}">↓</button>
+        <input id="${id}" type="text" inputmode="decimal" value="0" aria-describedby="entry-hint">
+        <button type="button" class="hour-up" title="Subir horas" aria-label="Subir horas del ${id}">↑</button>
+      </div>
+      <button type="button" class="hour-preset" aria-label="Poner 7,7 horas el ${id}" title="Establecer hora en 7,7h">7,7 h</button>
+      <label class="check">
+        <input type="checkbox" aria-label="${name} festivo o de vacaciones">
+        <span class="holiday-full" title="Festivo / vacaciones">Festivo<span class="vacation-label"> / vacaciones</span></span>
+        <span class="holiday-short" aria-hidden="true" title="Festivo / vacaciones">Fest.</span>
+      </label>`;
+    get('week').append(row);
+
+    return {
+      hours: get(id),
+      down: row.querySelector('.hour-down'),
+      up: row.querySelector('.hour-up'),
+      preset: row.querySelector('.hour-preset'),
+      holiday: row.querySelector('[type=checkbox]'),
+      previous: '0'
+    };
+  });
+
+  const fields = [winterHours, summerHours, ...days.map(day => day.hours)];
+
+  function restore() {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw === null) return;
+
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+
+      if (typeof saved.winter === 'string') winterHours.value = saved.winter;
+      if (typeof saved.summerHours === 'string') summerHours.value = saved.summerHours;
+      if (typeof saved.summer === 'boolean') summer.checked = saved.summer;
+      if (!Array.isArray(saved.days)) return;
+
+      days.forEach((day, index) => {
+        const entry = saved.days[index];
+        if (!entry || typeof entry !== 'object') return;
+
+        if (typeof entry.hours === 'string') day.hours.value = entry.hours;
+        day.holiday.checked = entry.holiday === true;
+        if (typeof entry.previous === 'string' && decimal(entry.previous)) {
+          day.previous = entry.previous;
+        }
+      });
+    } catch (error) {
+      storageNote.textContent = error instanceof SyntaxError
+        ? 'No se pudieron leer los datos guardados. Se han cargado los valores iniciales.'
+        : 'El navegador no permite recuperar datos para este archivo.';
+    }
+  }
+
+  function save() {
+    try {
+      const state = {
+        winter: winterHours.value,
+        summerHours: summerHours.value,
+        summer: summer.checked,
+        days: days.map(day => ({
+          hours: day.hours.value,
+          holiday: day.holiday.checked,
+          previous: day.previous
+        }))
+      };
+      localStorage.setItem(storageKey, JSON.stringify(state));
+      storageNote.textContent = '';
+    } catch {
+      storageNote.textContent = 'No se han guardado los cambios en este navegador.';
+    }
+  }
+
+  function commit() {
+    update();
+    save();
+  }
+
+  // Los enteros con escala decimal evitan errores de redondeo en el saldo.
+  function decimal(raw) {
+    const value = raw.trim();
+    if (!/^(?:\d+(?:[,.]\d*)?|[,.]\d+)$/.test(value)) return null;
+
+    const [whole, fraction = ''] = value.split(/[,.]/);
+    return {
+      digits: BigInt((whole || '0') + fraction),
+      places: fraction.length
+    };
+  }
+
+  function units(value, places) {
+    return value.digits * 10n ** BigInt(places - value.places);
+  }
+
+  function format(value, places) {
+    const digits = value.toString().padStart(places + 1, '0');
+    const fraction = digits.slice(-places).replace(/0+$/, '');
+    return digits.slice(0, -places) + (fraction ? ',' + fraction : '');
+  }
+
+  function update() {
+    const values = fields.map(field => {
+      const value = decimal(field.value);
+      field.setAttribute('aria-invalid', String(value === null));
+      return value;
+    });
+    const targetValue = values[summer.checked ? 1 : 0];
+    const hours = values.slice(2);
+    const places = Math.max(2, ...values.map(value => value?.places ?? 0));
+
+    const minimum = units({ digits: 5n, places: 0 }, places);
+    const maximum = units({ digits: summer.checked ? 75n : 95n, places: 1 }, places);
+
+    days.forEach((day, index) => {
+      const amount = hours[index] === null ? null : units(hours[index], places);
+      day.hours.dataset.outsideRange = String(
+        amount !== null && (amount < minimum || amount > maximum)
+      );
+    });
+
+    get('daily-range').textContent = summer.checked ? '5h a 7,5h' : '5h a 9,5h';
+    const seasonIcon = get('season-icon');
+    seasonIcon.textContent = summer.checked ? '☀️' : '❄️';
+    seasonIcon.setAttribute('aria-label', summer.checked ? 'Verano' : 'Invierno');
+
+    const validHours = hours.every(value => value !== null);
+    const total = validHours
+      ? hours.reduce((sum, value) => sum + units(value, places), 0n)
+      : null;
+    const target = targetValue ? units(targetValue, places) : null;
+    const remaining = total === null || target === null ? null : target - total;
+    const open = days.filter((day, index) =>
+      !day.holiday.checked && hours[index]?.digits === 0n
+    );
+
+    get('total').textContent = total === null ? '—' : format(total, places) + ' h';
+    get('target').textContent = target === null ? '—' : format(target, places) + ' h';
+    get('summary').dataset.state = remaining === null ? 'invalid'
+      : remaining === 0n ? 'exact' : remaining > 0n ? 'pending' : 'excess';
+    get('balance-label').textContent = remaining < 0n ? 'Horas de exceso'
+      : remaining === 0n ? 'Objetivo cumplido' : 'Horas restantes';
+    get('balance').textContent = remaining === null
+      ? '—'
+      : format(remaining < 0n ? -remaining : remaining, places);
+    get('progress').value = remaining === null
+      ? 0
+      : remaining <= 0n ? 1 : Number(total * 10000n / target) / 10000;
+
+    get('distribute').disabled = remaining === null || remaining <= 0n || open.length === 0;
+    feedback.textContent = !validHours || target === null
+      ? 'Introduce un número de horas igual o superior a cero en los campos activos.'
+      : remaining > 0n && open.length === 0
+        ? 'Para repartir horas, deja al menos un día laborable a 0.'
+        : '';
+
+    return { places, remaining, open };
+  }
+
+  function syncHolidays() {
+    for (const day of days) {
+      const holiday = day.holiday.checked;
+      day.hours.disabled = holiday;
+      day.down.disabled = holiday;
+      day.up.disabled = holiday;
+      day.preset.disabled = holiday;
+      if (holiday) day.hours.value = summer.checked ? '6,5' : '7,7';
+    }
+    update();
+  }
+
+  function adjustHours(field, increase) {
+    if (field.disabled) return;
+
+    const value = decimal(field.value);
+    if (!value && field.value.trim()) return;
+
+    const places = Math.max(2, value?.places ?? 0);
+    const current = value ? units(value, places) : 0n;
+    const step = units({ digits: 25n, places: 2 }, places);
+    const lower = current - current % step;
+    const next = increase ? lower + step : current === lower ? lower - step : lower;
+
+    field.value = format(next < 0n ? 0n : next, places);
+    commit();
+  }
+
+  for (const field of fields) {
+    field.addEventListener('input', commit);
+
+    field.addEventListener('blur', () => {
+      if (field.value.trim() === '' && days.some(day => day.hours === field)) {
+        field.value = '0';
+        commit();
+      }
+    });
+
+    field.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      adjustHours(field, event.key === 'ArrowUp');
+    });
+  }
+
+  for (const day of days) {
+    day.down.addEventListener('click', () => adjustHours(day.hours, false));
+    day.up.addEventListener('click', () => adjustHours(day.hours, true));
+
+    day.preset.addEventListener('click', () => {
+      day.hours.value = '7,7';
+      commit();
+    });
+
+    day.holiday.addEventListener('change', () => {
+      if (day.holiday.checked) {
+        day.previous = decimal(day.hours.value) ? day.hours.value : '0';
+      } else {
+        day.hours.value = day.previous;
+      }
+      syncHolidays();
+      save();
+    });
+  }
+
+  summer.addEventListener('change', () => {
+    syncHolidays();
+    save();
+  });
+
+  get('reset').addEventListener('click', () => {
+    for (const day of days) {
+      day.previous = '0';
+      if (!day.holiday.checked) day.hours.value = '0';
+    }
+    syncHolidays();
+    save();
+    feedback.textContent ||= 'Semana reiniciada.';
+  });
+
+  get('distribute').addEventListener('click', () => {
+    const { places, remaining, open } = update();
+    if (remaining === null || remaining <= 0n || open.length === 0) return;
+
+    const count = BigInt(open.length);
+    const share = remaining / count;
+    const extra = Number(remaining % count);
+
+    open.forEach((day, index) => {
+      day.hours.value = format(share + (index < extra ? 1n : 0n), places);
+    });
+    commit();
+    feedback.textContent = 'Horas repartidas entre los días laborables que estaban a 0.';
+  });
+
+  restore();
+  syncHolidays();
+})();
+</script>
+</body>
+</html>
